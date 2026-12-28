@@ -9,6 +9,7 @@ import android.util.Log;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 import androidx.preference.PreferenceManager;
 
@@ -30,6 +31,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -176,33 +178,19 @@ public final class SponsorBlockUtils {
             return null;
         }
 
-        final String apiUrl = getApiUrl(context, prefs);
-        if (apiUrl == null) {
+        final String requestUrl = getRequestUrl(context, prefs, videoId);
+        if (requestUrl == null) {
             return null;
         }
 
-        final List<String> categories = new ArrayList<>();
-        for (final SponsorBlockCategory category : SponsorBlockCategory.values()) {
-            if (isCategoryEnabled(context, prefs, category)) {
-                categories.add(category.apiName);
-            }
-        }
-
-        final String path = SponsorBlockSegments.buildRequestPath(videoId, categories);
-        if (path == null) {
-            return null;
-        }
-
-        // The path holds only a hash prefix shared by many videos, so the id must be part of
-        // the key or two such videos would get each other's segments.
-        final String cacheKey = apiUrl + path + "#" + videoId;
+        final String cacheKey = cacheKeyOf(requestUrl, videoId);
         final CachedSegments cached = SEGMENTS_CACHE.get(cacheKey);
         if (cached != null && !cached.isExpired()) {
             return cached.segments;
         }
 
         final VideoSegment[] segments;
-        final Request request = new Request.Builder().url(apiUrl + path).build();
+        final Request request = new Request.Builder().url(requestUrl).build();
         try (Response response = HTTP_CLIENT.newCall(request).execute()) {
             final ResponseBody body = response.body();
             if (response.code() == 404) {
@@ -229,6 +217,47 @@ public final class SponsorBlockUtils {
 
         SEGMENTS_CACHE.put(cacheKey, new CachedSegments(segments));
         return segments;
+    }
+
+    // Where to ask for a video's segments with the current settings, or null if there is no
+    // valid server or nothing to ask for.
+    @Nullable
+    private static String getRequestUrl(@NonNull final Context context,
+                                        @NonNull final SharedPreferences prefs,
+                                        @NonNull final String videoId) {
+        final String apiUrl = getApiUrl(context, prefs);
+        if (apiUrl == null) {
+            return null;
+        }
+
+        final List<String> categories = new ArrayList<>();
+        for (final SponsorBlockCategory category : SponsorBlockCategory.values()) {
+            if (isCategoryEnabled(context, prefs, category)) {
+                categories.add(category.apiName);
+            }
+        }
+
+        final String path = SponsorBlockSegments.buildRequestPath(videoId, categories);
+        return path == null ? null : apiUrl + path;
+    }
+
+    // The url holds only a hash prefix shared by many videos, so the id must be part of the key
+    // or two such videos would get each other's segments.
+    @NonNull
+    private static String cacheKeyOf(@NonNull final String requestUrl,
+                                     @NonNull final String videoId) {
+        return requestUrl + "#" + videoId;
+    }
+
+    // Makes a video have these segments, with the current settings, without asking a server.
+    @VisibleForTesting
+    static void cacheSegments(@NonNull final Context context,
+                              @NonNull final SharedPreferences prefs,
+                              @NonNull final String videoId,
+                              @NonNull final VideoSegment[] segments) {
+        final String requestUrl =
+                Objects.requireNonNull(getRequestUrl(context, prefs, videoId));
+        SEGMENTS_CACHE.put(cacheKeyOf(requestUrl, videoId), new CachedSegments(segments));
     }
 
     // The seek bar color of a category: the user's choice if it is valid, else the default.

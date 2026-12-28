@@ -29,6 +29,10 @@ keep it up to date when the project decides something new.
   edit NewPipe's own icon files.
 - Pure logic goes in `SponsorBlockSegments` (no Android types) so it is unit
   tested on the JVM in `SponsorBlockSegmentsTest`.
+- YouTube often refuses CI, so `LocalVideoTest` (one of the emulator tests) plays
+  a small video of our own as if it were from YouTube, and checks that SponsorBlock
+  skips a segment of it. What needs a YouTube video to be playing can be tested the
+  same way.
 - Never edit NewPipe's string files (`strings.xml` in any language,
   `donottranslate.xml`). The app name is swapped in at build time by
   `SidewindRebrandStrings`; strings that must keep saying NewPipe are listed in
