@@ -115,7 +115,10 @@ jobs:
         if: failure()
         with:
           name: android-test-report-api${{ matrix.api-level }}
-          path: app/build/reports/androidTests/connected/**
+          # the second has the device's log, which is the only place that says why the app crashed
+          path: |
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
 
   # Sidekick presses the app's buttons and watches its logs, see .github/scripts/sidekick.py
   sidekick:
