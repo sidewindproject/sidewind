@@ -68,7 +68,8 @@ class ComposeBackupRestoreHost(private val context: Context) : BackupRestoreHost
         }
 
         BackupFile.SUBSCRIPTIONS_EXPORT -> {
-            val name = "newpipe_subscriptions_${timestamp(SUBSCRIPTIONS_DATE_PATTERN, Locale.ENGLISH)}.json"
+            val date = timestamp(SUBSCRIPTIONS_DATE_PATTERN, Locale.ENGLISH)
+            val name = "${BuildConfig.SIDEWIND_APP_NAME.lowercase()}_subscriptions_$date.json"
             StoredFileHelper.getNewPicker(context, name, JSON_MIME_TYPE, null)
         }
     }

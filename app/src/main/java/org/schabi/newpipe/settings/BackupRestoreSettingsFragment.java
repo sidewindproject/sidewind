@@ -21,6 +21,7 @@ import androidx.preference.PreferenceManager;
 
 import com.grack.nanojson.JsonParserException;
 
+import org.schabi.newpipe.BuildConfig;
 import org.schabi.newpipe.NewPipeDatabase;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.error.ErrorInfo;
@@ -91,7 +92,8 @@ public class BackupRestoreSettingsFragment extends BasePreferenceFragment {
             NoFileManagerSafeGuard.launchSafe(
                     requestExportPathLauncher,
                     StoredFileHelper.getNewPicker(requireContext(),
-                            "NewPipeData-" + exportDateFormat.format(new Date()) + ".zip",
+                            BuildConfig.SIDEWIND_APP_NAME + "Data-"
+                                    + exportDateFormat.format(new Date()) + ".zip",
                             ZIP_MIME_TYPE, getImportExportDataUri()),
                     TAG,
                     getContext()

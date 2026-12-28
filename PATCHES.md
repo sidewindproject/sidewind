@@ -71,9 +71,10 @@ user's choice of tabs isn't changed, so they come back with the switch off.
 | --- | --- |
 | App ID, name, version, link overrides, the build-time renaming of NewPipe's strings, Sidewind's icons layered over NewPipe's (`app/src/sidewind/res`) | `app/build.gradle.kts` (the values are in `buildSrc/.../SidewindConfig.kt`) |
 | About screen: version and project links | `shared/build.gradle.kts`, `shared/.../net/newpipe/app/Constants.kt` |
-| The blank start page's title said "NewPipe" | `fragments/BlankFragment.java` |
+| The blank start page's title said "NewPipe" | `fragments/BlankFragment.java`, `settings/tabs/Tab.java` |
 | The crash screen: no NewPipe e-mail address, issues go to Sidewind | `error/ErrorActivity.kt` |
-| Download folder and backup file named after Sidewind | `settings/NewPipeSettings.java`, `settings/ComposeBackupRestoreHost.kt` |
+| Download folder named after Sidewind | `settings/NewPipeSettings.java`, and for NewPipe's newer settings screens, which nothing opens yet, `shared/.../platform/AndroidDownloadStorageActions.kt` |
+| Backups and exported subscriptions named after Sidewind. The `newpipe.db` inside a backup keeps its name, so that backups work in both apps. | `settings/BackupRestoreSettingsFragment.java`, `local/subscription/SubscriptionsImportExportHelper.kt`, and for the newer screens `settings/ComposeBackupRestoreHost.kt` |
 
 ## Repository files
 
