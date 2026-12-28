@@ -27,7 +27,7 @@ const val SIDEWIND_APPLICATION_ID = "io.github.sidewindproject"
 // a package revision: 0.29.3:2 is the second Sidewind release on NewPipe 0.29.3.
 // Raise it for a Sidewind-only release; set it back to 1 with each NewPipe
 // release merged (forgetting is harmless: the version code still goes up).
-const val SIDEWIND_REVISION = 3
+const val SIDEWIND_REVISION = 4
 
 // Written upstream:revision. Git tags and file names can't hold a colon, so
 // they use an underscore: tag v0.29.3_2.
