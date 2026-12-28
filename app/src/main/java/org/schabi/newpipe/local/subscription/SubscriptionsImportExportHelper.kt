@@ -8,6 +8,7 @@ import androidx.fragment.app.Fragment
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.local.subscription.SubscriptionFragment.Companion.JSON_MIME_TYPE
 import org.schabi.newpipe.local.subscription.workers.SubscriptionExportWorker
 import org.schabi.newpipe.local.subscription.workers.SubscriptionImportInput
@@ -56,7 +57,7 @@ class SubscriptionsImportExportHelper(
 
     fun onExportSelected() {
         val date = SimpleDateFormat("yyyyMMddHHmm", Locale.ENGLISH).format(Date())
-        val exportName = "newpipe_subscriptions_$date.json"
+        val exportName = "${BuildConfig.SIDEWIND_APP_NAME.lowercase()}_subscriptions_$date.json"
 
         NoFileManagerSafeGuard.launchSafe(
             requestExportLauncher,
