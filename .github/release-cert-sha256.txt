@@ -1,0 +1,4 @@
+# SHA-256 fingerprint of the certificate Sidewind releases are signed with.
+# Android only installs an update signed with this same key.
+# Filled in with the first signed release; never changes after that.
+50:5E:B4:99:63:A8:BE:49:FA:65:BC:40:9C:03:C3:E8:09:8D:D6:DD:48:CB:61:0C:F9:4E:D4:74:01:6D:25:33

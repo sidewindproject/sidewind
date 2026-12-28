@@ -15,6 +15,7 @@ import static org.schabi.newpipe.player.helper.PlayerHelper.formatSpeed;
 import static org.schabi.newpipe.player.helper.PlayerHelper.getTimeString;
 import static org.schabi.newpipe.player.helper.PlayerHelper.nextResizeModeAndSaveToPrefs;
 import static org.schabi.newpipe.player.helper.PlayerHelper.retrieveSeekDurationFromPreferences;
+import static org.schabi.newpipe.util.SponsorBlockUtils.markSegments;
 
 import android.content.Intent;
 import android.content.res.Resources;
@@ -33,9 +34,11 @@ import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.SeekBar;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -81,9 +84,14 @@ import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.seekbarpreview.SeekbarPreviewThumbnailHelper;
 import org.schabi.newpipe.player.seekbarpreview.SeekbarPreviewThumbnailHolder;
+import org.schabi.newpipe.player.sleeptimer.SleepTimer;
+import org.schabi.newpipe.player.sleeptimer.SleepTimerDialog;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
+import org.schabi.newpipe.util.SponsorBlockMode;
+import org.schabi.newpipe.util.SponsorBlockUtils;
+import org.schabi.newpipe.util.VideoSegment;
 import org.schabi.newpipe.util.external_communication.KoreUtils;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
 import org.schabi.newpipe.views.player.PlayerFastSeekOverlay;
@@ -132,6 +140,14 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     private static final int POPUP_MENU_ID_CAPTION = 89;
 
     protected boolean isSomePopupMenuVisible = false;
+
+    /** What the seek bar's SponsorBlock markers were last drawn for. */
+    @Nullable
+    private VideoSegment[] markedSegments;
+    private long markedDurationMs = -1;
+    /** Sidewind: keeps the sleep timer button showing whether the timer is on. */
+    private final SleepTimer.Listener sleepTimerListener =
+            () -> SleepTimerDialog.showState(binding.sleepTimerButton, player.getSleepTimer());
     private PopupMenu qualityPopupMenu;
     private PopupMenu audioTrackPopupMenu;
     protected PopupMenu playbackSpeedPopupMenu;
@@ -255,6 +271,13 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         ));
         binding.switchMute.setOnClickListener(makeOnClickListener(player::toggleMute));
 
+        binding.switchSponsorBlocking.setOnClickListener(
+                makeOnClickListener(this::onBlockingSponsorsButtonClicked));
+        binding.switchSponsorBlocking.setOnLongClickListener(
+                makeOnLongClickListener(this::onBlockingSponsorsButtonLongClicked));
+        binding.sleepTimerButton.setOnClickListener(makeOnClickListener(this::onSleepTimerClicked));
+        player.getSleepTimer().addListener(sleepTimerListener);
+
         ViewCompat.setOnApplyWindowInsetsListener(binding.itemsListPanel, (view, windowInsets) -> {
             final Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
             if (!cutout.equals(Insets.NONE)) {
@@ -314,6 +337,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.openInBrowser.setOnClickListener(null);
         binding.playerCloseButton.setOnClickListener(null);
         binding.switchMute.setOnClickListener(null);
+        binding.switchSponsorBlocking.setOnClickListener(null);
+        binding.switchSponsorBlocking.setOnLongClickListener(null);
+        binding.sleepTimerButton.setOnClickListener(null);
+        player.getSleepTimer().removeListener(sleepTimerListener);
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.itemsListPanel, null);
 
@@ -433,6 +460,12 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     protected void setupElementsVisibility() {
         setMuteButton(player.isMuted());
         animateRotation(binding.moreOptionsButton, DEFAULT_CONTROLS_DURATION, 0);
+
+        binding.switchSponsorBlocking.setVisibility(
+                SponsorBlockUtils.isEnabled(context, player.getPrefs())
+                        ? View.VISIBLE : View.GONE);
+        setBlockSponsorsButton(binding.switchSponsorBlocking);
+        sleepTimerListener.onSleepTimerChanged();
     }
 
     protected abstract void setupElementsSize(Resources resources);
@@ -532,6 +565,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         if (duration != binding.playbackSeekBar.getMax()) {
             setVideoDurationToControls(duration);
         }
+        markSponsorBlockSegments(duration);
         if (player.getCurrentState() != STATE_PAUSED) {
             updatePlayBackElementsCurrentDuration(currentProgress);
         }
@@ -843,6 +877,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         super.onPrepared();
         setVideoDurationToControls((int) player.getExoPlayer().getDuration());
         binding.playbackSpeed.setText(formatSpeed(player.getPlaybackSpeed()));
+        markSponsorBlockSegments();
     }
 
     @Override
@@ -1089,6 +1124,10 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         ((ChaptersSeekBar) binding.playbackSeekBar)
                 .setChapters(currentChapters, info.getDuration());
         binding.currentChapterTitle.setVisibility(View.GONE);
+
+        // the player has already picked the SponsorBlock mode and segments for this stream
+        markSponsorBlockSegments();
+        setBlockSponsorsButton(binding.switchSponsorBlocking);
     }
 
     private void updateStreamRelatedViews() {
@@ -1530,6 +1569,15 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         };
     }
 
+    // Like makeOnClickListener(Runnable)}, for long clicks.
+    protected View.OnLongClickListener makeOnLongClickListener(@NonNull final Runnable runnable) {
+        final View.OnClickListener onClick = makeOnClickListener(runnable);
+        return v -> {
+            onClick.onClick(v);
+            return true;
+        };
+    }
+
     public boolean onKeyDown(final int keyCode) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_BACK:
@@ -1631,6 +1679,109 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
     }
     //endregion
 
+    /*//////////////////////////////////////////////////////////////////////////
+    // SponsorBlock
+    //////////////////////////////////////////////////////////////////////////*/
+    //region
+
+    private void markSponsorBlockSegments() {
+        markSponsorBlockSegments(
+                player.exoPlayerIsNull() ? 0 : player.getExoPlayer().getDuration());
+    }
+
+    // Marks the segments SponsorBlock skips on the seek bar. Cheap when nothing changed, so it
+    // can be called on every progress update: that catches the duration becoming known after
+    // the metadata, and segments arriving when a stream is reloaded.
+    private void markSponsorBlockSegments(final long durationMs) {
+        final VideoSegment[] segments = player.getSponsorBlockSegments();
+        if (segments == markedSegments && durationMs == markedDurationMs) {
+            return;
+        }
+        markedSegments = segments;
+        markedDurationMs = durationMs;
+        markSegments(segments, durationMs, binding.playbackSeekBar, context, player.getPrefs());
+    }
+
+    /** Switches skipping on or off for the stream now playing. */
+    public void onBlockingSponsorsButtonClicked() {
+        if (DEBUG) {
+            Log.d(TAG, "onBlockingSponsorsButtonClicked() called");
+        }
+
+        switch (player.getSponsorBlockMode()) {
+            case DISABLED:
+                player.setSponsorBlockMode(SponsorBlockMode.ENABLED);
+                break;
+            case ENABLED:
+                player.setSponsorBlockMode(SponsorBlockMode.DISABLED);
+                break;
+            case IGNORE:
+                // the uploader is excluded, which only a long click changes: say so
+                Toast.makeText(context, R.string.sponsor_block_channel_excluded_hint,
+                        Toast.LENGTH_SHORT).show();
+                break;
+        }
+
+        setBlockSponsorsButton(binding.switchSponsorBlocking);
+    }
+
+    /** Excludes the uploader of the stream now playing from SponsorBlock, or includes them. */
+    public void onBlockingSponsorsButtonLongClicked() {
+        if (DEBUG) {
+            Log.d(TAG, "onBlockingSponsorsButtonLongClicked() called");
+        }
+
+        final MediaItemTag metadata = player.getCurrentMetadata();
+        if (metadata == null || !SponsorBlockUtils.canExcludeUploader(
+                metadata.getUploaderUrl(), metadata.getUploaderName())) {
+            return;
+        }
+
+        final boolean exclude = player.getSponsorBlockMode() != SponsorBlockMode.IGNORE;
+        SponsorBlockUtils.setUploaderExcluded(context, player.getPrefs(),
+                metadata.getUploaderUrl(), metadata.getUploaderName(), exclude);
+        player.setSponsorBlockMode(exclude ? SponsorBlockMode.IGNORE : SponsorBlockMode.ENABLED);
+
+        setBlockSponsorsButton(binding.switchSponsorBlocking);
+        Toast.makeText(context, exclude
+                        ? R.string.sponsor_block_uploader_added_to_whitelist_toast
+                        : R.string.sponsor_block_uploader_removed_from_whitelist_toast,
+                Toast.LENGTH_LONG).show();
+    }
+
+    protected void setBlockSponsorsButton(@Nullable final ImageButton button) {
+        if (button == null) {
+            return;
+        }
+
+        final int iconRes;
+        final int descriptionRes;
+        switch (player.getSponsorBlockMode()) {
+            case ENABLED:
+                iconRes = R.drawable.ic_sponsor_block_enable;
+                descriptionRes = R.string.sponsor_block_state_on;
+                break;
+            case IGNORE:
+                iconRes = R.drawable.ic_sponsor_block_exclude;
+                descriptionRes = R.string.sponsor_block_state_channel_excluded;
+                break;
+            case DISABLED:
+            default:
+                iconRes = R.drawable.ic_sponsor_block_disable;
+                descriptionRes = R.string.sponsor_block_state_off;
+                break;
+        }
+
+        button.setImageDrawable(AppCompatResources.getDrawable(context, iconRes));
+        // say what the icon shows, and what the button does
+        button.setContentDescription(context.getString(descriptionRes) + ". "
+                + context.getString(R.string.sponsor_block_toggle_skipping));
+    }
+
+    /** Sidewind: opens the sleep timer dialog, where the player UI has an activity for it. */
+    protected void onSleepTimerClicked() {
+    }
+    //endregion
 
     /*//////////////////////////////////////////////////////////////////////////
     // SurfaceHolderCallback helpers

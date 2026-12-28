@@ -186,6 +186,10 @@ public final class PopupPlayerUi extends VideoPlayerUi {
         // Workaround that UI elements are pushed off screen
         binding.audioTrackTextView.setMaxWidth(DeviceUtils.dpToPx(48, context));
         super.setupElementsVisibility();
+
+        // no room for the SponsorBlock and sleep timer buttons in the small pop-up player
+        binding.switchSponsorBlocking.setVisibility(View.GONE);
+        binding.sleepTimerButton.setVisibility(View.GONE);
     }
 
     @Override
@@ -445,7 +449,6 @@ public final class PopupPlayerUi extends VideoPlayerUi {
         isSomePopupMenuVisible = true;
     }
     //endregion
-
 
     /*//////////////////////////////////////////////////////////////////////////
     // Gestures

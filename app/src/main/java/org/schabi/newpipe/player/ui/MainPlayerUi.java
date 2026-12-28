@@ -70,6 +70,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemBuilder;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemHolder;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemTouchCallback;
+import org.schabi.newpipe.player.sleeptimer.SleepTimerDialog;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.external_communication.KoreUtils;
@@ -883,6 +884,13 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                                 player.getPlaybackPitch(), player.getPlaybackSkipSilence(),
                                 player::setPlaybackParameters)
                         .show(activity.getSupportFragmentManager(), null));
+    }
+
+    @Override
+    protected void onSleepTimerClicked() {
+        // Sidewind: a dialog needs an activity, and the player's own context is its service
+        getParentActivity().ifPresent(activity ->
+                SleepTimerDialog.show(activity, player.getSleepTimer()));
     }
 
     @Override

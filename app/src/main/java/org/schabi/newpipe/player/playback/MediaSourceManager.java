@@ -21,6 +21,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueueEvent.MoveEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.RemoveEvent;
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent.ReorderEvent;
+import org.schabi.newpipe.util.SponsorBlockUtils;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -416,6 +417,8 @@ public class MediaSourceManager {
                     /* No exception handling since getLoadedMediaSource guarantees nonnull return */
                     .subscribe(mediaSource -> onMediaSourceReceived(item, mediaSource));
             loaderReactor.add(loader);
+            // alongside the stream, so playback never waits for it
+            SponsorBlockUtils.fetchSegmentsFor(item);
         }
     }
 

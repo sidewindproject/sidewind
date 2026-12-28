@@ -1,0 +1,44 @@
+# How the upstream sync merges a NewPipe release (scripts/merge-upstream.sh).
+#
+#   keep <path>     Sidewind's own version of a file NewPipe also has. When both
+#                   sides changed it, ours is kept, and the pull request lists
+#                   the file so NewPipe's change can be looked at by hand.
+#   removed <path>  Deleted here on purpose. When NewPipe changes it, it stays
+#                   deleted (and is listed too).
+#
+# Everything else, including all code, merges normally. Paths are git
+# pathspecs, so * also matches across folders.
+
+keep README.md
+keep .github/CONTRIBUTING.md
+keep .github/PULL_REQUEST_TEMPLATE.md
+keep .github/ISSUE_TEMPLATE/*
+keep .github/workflows/ci.yml
+keep .github/workflows/build-release-apk.yml
+
+removed doc/README*.md
+removed assets/bitcoin_qr_code.png
+removed assets/bountysource_qr_code.png
+removed assets/liberapay_donate_button.svg
+removed assets/liberapay_qr_code.png
+removed .github/FUNDING.yml
+removed .github/DISCUSSION_TEMPLATE/*
+removed .github/changed-lines-count-labeler.yml
+removed .github/workflows/backport-pr.yml
+removed .github/workflows/image-minimizer.*
+removed .github/workflows/linked-issue-check.*
+removed .github/workflows/no-response.yml
+removed .github/workflows/pr-labeler.yml
+removed .github/workflows/template-label.*
+
+# Files only Sidewind has today. Kept as ours if NewPipe ever adds its own.
+keep AGENTS.md
+keep CLAUDE.md
+keep UPDATING.md
+keep PATCHES.md
+keep SECURITY.md
+keep .github/upstream-merge.txt
+keep .github/release-cert-sha256.txt
+keep .github/scripts/*
+keep .github/dependabot.yml
+keep .github/workflows/upstream-sync.yml

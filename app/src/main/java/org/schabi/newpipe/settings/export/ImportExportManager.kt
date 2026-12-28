@@ -162,7 +162,15 @@ class ImportExportManager(private val fileLocator: BackupFileLocator) {
 
                     is Float -> editor.putFloat(key, value)
 
-                    is Int -> editor.putInt(key, value)
+                    // JSON numbers have no type: decimals are parsed as Double, which
+                    // SharedPreferences can't hold, and small Longs as Int (Sidewind)
+                    is Double -> editor.putFloat(key, value.toFloat())
+
+                    is Int -> if (key in LONG_PREFERENCE_KEYS) {
+                        editor.putLong(key, value.toLong())
+                    } else {
+                        editor.putInt(key, value)
+                    }
 
                     is Long -> editor.putLong(key, value)
 

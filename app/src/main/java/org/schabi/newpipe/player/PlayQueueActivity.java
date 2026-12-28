@@ -2,6 +2,7 @@ package org.schabi.newpipe.player;
 
 import static org.schabi.newpipe.QueueItemMenuUtil.openPopupMenu;
 import static org.schabi.newpipe.player.helper.PlayerHelper.formatSpeed;
+import static org.schabi.newpipe.util.SponsorBlockUtils.markSegments;
 
 import android.content.ComponentName;
 import android.content.Intent;
@@ -42,11 +43,13 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItem;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemBuilder;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemHolder;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemTouchCallback;
+import org.schabi.newpipe.player.sleeptimer.SleepTimerDialog;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.PermissionHelper;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.ThemeHelper;
+import org.schabi.newpipe.util.VideoSegment;
 
 import java.util.List;
 import java.util.Optional;
@@ -67,6 +70,11 @@ public final class PlayQueueActivity extends AppCompatActivity
     private ServiceConnection serviceConnection;
 
     private boolean seeking;
+
+    /** What the seek bar's SponsorBlock markers were last drawn for. */
+    @Nullable
+    private VideoSegment[] markedSegments;
+    private long markedDurationMs = -1;
 
     /**
      * The calculated max width for {@code R.id.queue_total_duration}
@@ -112,6 +120,7 @@ public final class PlayQueueActivity extends AppCompatActivity
         this.menu = m;
         getMenuInflater().inflate(R.menu.menu_play_queue, m);
         getMenuInflater().inflate(R.menu.menu_play_queue_bg, m);
+        getMenuInflater().inflate(R.menu.menu_sleep_timer, m); // Sidewind
         buildAudioTrackMenu();
         onMaybeMuteChanged();
         // to avoid null reference
@@ -150,6 +159,11 @@ public final class PlayQueueActivity extends AppCompatActivity
             return true;
         } else if (itemId == R.id.action_mute) {
             player.toggleMute();
+            return true;
+        } else if (itemId == R.id.action_sleep_timer) {
+            if (player != null) {
+                SleepTimerDialog.show(this, player.getSleepTimer());
+            }
             return true;
         } else if (itemId == R.id.action_system_audio) {
             startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
@@ -239,6 +253,7 @@ public final class PlayQueueActivity extends AppCompatActivity
                     onQueueUpdate(player.getPlayQueue());
                     buildComponents();
                     if (player != null) {
+                        markSponsorBlockSegments();
                         player.setActivityListener(PlayQueueActivity.this);
                     }
                 }
@@ -545,6 +560,7 @@ public final class PlayQueueActivity extends AppCompatActivity
 
         // Set Duration
         queueControlBinding.seekBar.setMax(duration);
+        markSponsorBlockSegments(duration);
         queueControlBinding.endTime.setText(Localization.getDurationString(duration / 1000));
 
         // Set current time if not seeking
@@ -585,7 +601,29 @@ public final class PlayQueueActivity extends AppCompatActivity
             }
 
             scrollToSelected();
+            markSponsorBlockSegments();
         }
+    }
+
+    private void markSponsorBlockSegments() {
+        if (player != null) {
+            markSponsorBlockSegments(
+                    player.exoPlayerIsNull() ? 0 : player.getExoPlayer().getDuration());
+        }
+    }
+
+    // Cheap when nothing changed, so it is also called on every progress update.
+    private void markSponsorBlockSegments(final long durationMs) {
+        if (player == null) {
+            return;
+        }
+        final VideoSegment[] segments = player.getSponsorBlockSegments();
+        if (segments == markedSegments && durationMs == markedDurationMs) {
+            return;
+        }
+        markedSegments = segments;
+        markedDurationMs = durationMs;
+        markSegments(segments, durationMs, queueControlBinding.seekBar, this, player.getPrefs());
     }
 
     @Override

@@ -8,6 +8,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem;
 import org.schabi.newpipe.info_list.InfoItemBuilder;
+import org.schabi.newpipe.local.followedplaylists.FollowPlaylistButton;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
 import org.schabi.newpipe.util.Localization;
 import org.schabi.newpipe.util.image.CoilHelper;
@@ -17,6 +18,7 @@ public class PlaylistMiniInfoItemHolder extends InfoItemHolder {
     private final TextView itemStreamCountView;
     public final TextView itemTitleView;
     public final TextView itemUploaderView;
+    private final FollowPlaylistButton followPlaylistButton;
 
     public PlaylistMiniInfoItemHolder(final InfoItemBuilder infoItemBuilder, final int layoutId,
                                       final ViewGroup parent) {
@@ -26,6 +28,7 @@ public class PlaylistMiniInfoItemHolder extends InfoItemHolder {
         itemTitleView = itemView.findViewById(R.id.itemTitleView);
         itemStreamCountView = itemView.findViewById(R.id.itemStreamCountView);
         itemUploaderView = itemView.findViewById(R.id.itemUploaderView);
+        followPlaylistButton = FollowPlaylistButton.inList(infoItemBuilder.getContext(), itemView);
     }
 
     public PlaylistMiniInfoItemHolder(final InfoItemBuilder infoItemBuilder,
@@ -45,6 +48,7 @@ public class PlaylistMiniInfoItemHolder extends InfoItemHolder {
         itemStreamCountView.setText(Localization
                 .localizeStreamCountMini(itemStreamCountView.getContext(), item.getStreamCount()));
         itemUploaderView.setText(item.getUploaderName());
+        followPlaylistButton.setPlaylist(item);
 
         CoilHelper.INSTANCE.loadPlaylistThumbnail(itemThumbnailView, item.getThumbnails());
 

@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: ❓ Question
-    url: https://github.com/TeamNewPipe/NewPipe/discussions/new?category=questions
-    about: Ask about anything NewPipe-related
-  - name: 💬 Matrix
-    url: https://matrix.to/#/#newpipe:matrix.newpipe-ev.de
-    about: Chat with us via Matrix for quick Q/A
-  - name: 💬 IRC
-    url: https://web.libera.chat/#newpipe
-    about: Chat with us via IRC for quick Q/A
+  - name: 🔒 Security problem
+    url: https://github.com/sidewindproject/sidewind/security/advisories/new
+    about: Report it privately. Please don't open a public issue.
+  - name: 🐛 Bug that also happens in NewPipe
+    url: https://github.com/TeamNewPipe/NewPipe/issues
+    about: Check the latest NewPipe first. If it has the bug too, report it there.
+  - name: ⏭️ Wrong or missing segment
+    url: https://sponsor.ajay.app/
+    about: Segments come from the SponsorBlock community and are fixed there.

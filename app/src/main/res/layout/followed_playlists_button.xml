@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The button on a playlist's page, see FollowPlaylistButton -->
+<androidx.appcompat.widget.AppCompatButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/follow_playlist_button"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:text="@string/follow_playlist"
+    android:textSize="@dimen/channel_rss_title_size"
+    android:visibility="gone"
+    tools:visibility="visible" />

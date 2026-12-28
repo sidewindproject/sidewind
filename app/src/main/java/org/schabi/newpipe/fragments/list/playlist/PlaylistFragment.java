@@ -44,6 +44,7 @@ import org.schabi.newpipe.fragments.list.BaseListInfoFragment;
 import org.schabi.newpipe.info_list.dialog.InfoItemDialog;
 import org.schabi.newpipe.info_list.dialog.StreamDialogDefaultEntry;
 import org.schabi.newpipe.local.dialog.PlaylistDialog;
+import org.schabi.newpipe.local.followedplaylists.FollowPlaylistButton;
 import org.schabi.newpipe.local.playlist.RemotePlaylistManager;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlaylistPlayQueue;
@@ -86,6 +87,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     private PlaylistControlBinding playlistControlBinding;
 
     private MenuItem playlistBookmarkButton;
+    private FollowPlaylistButton followPlaylistButton;
 
     private long streamCount;
     private long playlistOverallDurationSeconds;
@@ -130,6 +132,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
         headerBinding = PlaylistHeaderBinding
                 .inflate(activity.getLayoutInflater(), itemsList, false);
         playlistControlBinding = headerBinding.playlistControl;
+        followPlaylistButton = FollowPlaylistButton.onPage(activity, headerBinding.getRoot());
 
         return headerBinding::getRoot;
     }
@@ -184,6 +187,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     public void onDestroyView() {
         headerBinding = null;
         playlistControlBinding = null;
+        followPlaylistButton = null;
 
         super.onDestroyView();
         if (isBookmarkButtonReady != null) {
@@ -282,6 +286,7 @@ public class PlaylistFragment extends BaseListInfoFragment<StreamInfoItem, Playl
     @Override
     public void handleResult(@NonNull final PlaylistInfo result) {
         super.handleResult(result);
+        followPlaylistButton.setPlaylist(result);
 
         animate(headerBinding.getRoot(), true, 100);
         animate(headerBinding.uploaderLayout, true, 300);

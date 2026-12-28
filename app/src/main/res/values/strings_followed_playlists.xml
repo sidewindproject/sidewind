@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Subscribing to only some of a channel's playlists -->
+    <string name="follow_playlist">Subscribe to playlist</string>
+    <string name="follow_playlist_followed">Subscribed to playlist</string>
+    <string name="follow_playlist_loading">Reading the playlist…</string>
+    <string name="follow_playlist_done">New videos in this playlist will show up in your feed</string>
+    <string name="follow_playlist_done_too_long">Subscribed. This playlist is very long, so some new videos may be missed</string>
+    <string name="follow_playlist_no_channel">Can\'t subscribe: this playlist doesn\'t belong to a channel</string>
+    <string name="follow_playlist_narrow_title">Subscribe to only this playlist?</string>
+    <string name="follow_playlist_narrow_message">You\'re subscribed to all of %s. Its other videos will no longer show up in your feed.</string>
+    <!-- In a message, in place of a channel's name that isn't known -->
+    <string name="follow_playlist_this_channel">this channel</string>
+    <string name="follow_playlist_narrow_confirm">Only this playlist</string>
+    <string name="unfollow_playlist_done">Unsubscribed from this playlist</string>
+    <string name="unfollow_playlist_last_title">Unsubscribe from this playlist?</string>
+    <string name="unfollow_playlist_last_message">It\'s the only playlist you\'re subscribed to from %s. You can unsubscribe, or subscribe to the whole channel instead.</string>
+    <string name="unfollow_playlist_whole_channel">Whole channel</string>
+    <string name="unfollow_playlist_whole_done">Subscribed to the whole channel</string>
+</resources>

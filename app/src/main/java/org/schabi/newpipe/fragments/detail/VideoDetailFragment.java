@@ -659,8 +659,10 @@ public final class VideoDetailFragment
             if (motionEvent.getAction() == MotionEvent.ACTION_DOWN
                     && PlayButtonHelper.shouldShowHoldToAppendTip(activity)) {
 
-                animate(binding.touchAppendDetail, true, 250, AnimationType.ALPHA, 0, () ->
-                        animate(binding.touchAppendDetail, false, 1500, AnimationType.ALPHA, 1000));
+                // Sidewind: binding can be null once the first animation ends
+                final View tip = binding.touchAppendDetail;
+                animate(tip, true, 250, AnimationType.ALPHA, 0, () ->
+                        animate(tip, false, 1500, AnimationType.ALPHA, 1000));
             }
             return false;
         };
@@ -1408,8 +1410,10 @@ public final class VideoDetailFragment
 
         binding.detailThumbnailImageView.setImageDrawable(
                 AppCompatResources.getDrawable(requireContext(), imageResource));
-        animate(binding.detailThumbnailImageView, false, 0, AnimationType.ALPHA,
-                0, () -> animate(binding.detailThumbnailImageView, true, 500));
+        // Sidewind: binding can be null once the first animation ends, e.g. after a rotation
+        final View thumbnail = binding.detailThumbnailImageView;
+        animate(thumbnail, false, 0, AnimationType.ALPHA,
+                0, () -> animate(thumbnail, true, 500));
     }
 
     @Override

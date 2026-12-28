@@ -40,8 +40,8 @@ configure<ApplicationExtension> {
     namespace = NEWPIPE_APPLICATION_ID_OLD
 
     defaultConfig {
-        applicationId = NEWPIPE_APPLICATION_ID_OLD
-        resValue("string", "app_name", "NewPipe")
+        applicationId = SIDEWIND_APPLICATION_ID
+        resValue("string", "app_name", SIDEWIND_APP_NAME)
         minSdk {
             version = release(NEWPIPE_VERSION_SDK_MIN)
         }
@@ -49,10 +49,13 @@ configure<ApplicationExtension> {
             version = release(NEWPIPE_VERSION_SDK_TARGET)
         }
 
-        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE
+        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: SIDEWIND_VERSION_CODE
 
-        versionName = NEWPIPE_VERSION_NAME
+        versionName = SIDEWIND_VERSION_NAME
         System.getProperty("versionNameSuffix")?.let { versionNameSuffix = it }
+        buildConfigField("String", "SIDEWIND_REPO_URL", "\"$SIDEWIND_REPO_URL\"")
+        // app_name carries a suffix in some builds; this is the plain name, for files and folders
+        buildConfigField("String", "SIDEWIND_APP_NAME", "\"$SIDEWIND_APP_NAME\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -64,17 +67,17 @@ configure<ApplicationExtension> {
             // suffix the app id and the app name with git branch name
             if (normalizedWorkingBranch.isEmpty() || workingBranch in defaultBranches) {
                 applicationIdSuffix = ".debug"
-                resValue("string", "app_name", "NewPipe Debug")
+                resValue("string", "app_name", "$SIDEWIND_APP_NAME Debug")
             } else {
                 applicationIdSuffix = ".debug.$normalizedWorkingBranch"
-                resValue("string", "app_name", "NewPipe $workingBranch")
+                resValue("string", "app_name", "$SIDEWIND_APP_NAME $workingBranch")
             }
         }
 
         release {
             System.getProperty("packageSuffix")?.let { suffix ->
                 applicationIdSuffix = suffix
-                resValue("string", "app_name", "NewPipe $suffix")
+                resValue("string", "app_name", "$SIDEWIND_APP_NAME $suffix")
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -92,10 +95,10 @@ configure<ApplicationExtension> {
             // suffix the app id and the app name with git branch name
             if (normalizedWorkingBranch.isEmpty() || workingBranch in defaultBranches) {
                 applicationIdSuffix = ".continuous"
-                resValue("string", "app_name", "NewPipe Continuous")
+                resValue("string", "app_name", "$SIDEWIND_APP_NAME Continuous")
             } else {
                 applicationIdSuffix = ".continuous.$normalizedWorkingBranch"
-                resValue("string", "app_name", "NewPipe $workingBranch")
+                resValue("string", "app_name", "$SIDEWIND_APP_NAME $workingBranch")
             }
         }
     }
@@ -138,6 +141,25 @@ configure<ApplicationExtension> {
                 "META-INF/COPYRIGHT" // "COPYRIGHT" belongs to RxJava...
             )
         }
+    }
+}
+
+// Sidewind: NewPipe's strings with Sidewind's name, generated at build time and
+// layered over src/main/res for every variant (see SidewindRebrandStrings).
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<SidewindRebrandStrings>(
+            "sidewindStrings" + variant.name.replaceFirstChar { it.uppercase() }
+        ) {
+            sourceDir.set(layout.projectDirectory.dir("src/main/res"))
+            replacement.set(SIDEWIND_APP_NAME)
+            keep.set(SIDEWIND_KEEP_NEWPIPE_STRINGS)
+            overlay.set(true)
+            overrides.set(SIDEWIND_LINK_OVERRIDES)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, SidewindRebrandStrings::outputDir)
+        // Sidewind's icons, same names as NewPipe's (assets/sidewind/make_icons.py)
+        variant.sources.res?.addStaticSourceDirectory("src/sidewind/res")
     }
 }
 

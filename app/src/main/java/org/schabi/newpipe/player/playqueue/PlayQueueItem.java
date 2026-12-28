@@ -8,6 +8,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.util.ExtractorHelper;
+import org.schabi.newpipe.util.VideoSegment;
 
 import java.io.Serializable;
 import java.util.List;
@@ -37,6 +38,13 @@ public class PlayQueueItem implements Serializable {
 
     private long recoveryPosition;
     private Throwable error;
+
+    /**
+     * SponsorBlock segments, set on the loading thread once the stream is fetched and read on
+     * the main thread, hence volatile.
+     */
+    @Nullable
+    private volatile VideoSegment[] videoSegments;
 
     public PlayQueueItem(@NonNull final StreamInfo info) {
         this(info.getName(), info.getUrl(), info.getServiceId(), info.getDuration(),
@@ -154,5 +162,14 @@ public class PlayQueueItem implements Serializable {
 
     public void setAutoQueued(final boolean autoQueued) {
         isAutoQueued = autoQueued;
+    }
+
+    @Nullable
+    public VideoSegment[] getVideoSegments() {
+        return videoSegments;
+    }
+
+    public void setVideoSegments(@Nullable final VideoSegment[] videoSegments) {
+        this.videoSegments = videoSegments;
     }
 }

@@ -95,6 +95,7 @@ import org.schabi.newpipe.util.SerializedCache;
 import org.schabi.newpipe.util.ServiceHelper;
 import org.schabi.newpipe.util.StateSaver;
 import org.schabi.newpipe.util.ThemeHelper;
+import org.schabi.newpipe.util.TrendingPages;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
 import org.schabi.newpipe.views.FocusOverlayView;
 
@@ -305,6 +306,7 @@ public class MainActivity extends AppCompatActivity {
                     .setIcon(KioskTranslator.getKioskIcon(ks));
             kioskMenuItemId++;
         }
+        TrendingPages.updateMenu(drawerLayoutBinding.navigation.getMenu(), this);
 
         //Settings and About
         drawerLayoutBinding.navigation.getMenu()
@@ -534,6 +536,7 @@ public class MainActivity extends AppCompatActivity {
                     .drawerHeaderServiceView.setSelected(true));
             drawerHeaderBinding.drawerHeaderActionButton.setContentDescription(
                     getString(R.string.drawer_header_description) + selectedServiceName);
+            TrendingPages.updateMenu(drawerLayoutBinding.navigation.getMenu(), this);
         } catch (final Exception e) {
             ErrorUtil.showUiErrorSnackbar(this, "Setting up service toggle", e);
         }

@@ -78,6 +78,12 @@
             android:textSize="@dimen/playlist_detail_subtext_size"
             tools:ignore="RtlHardcoded"
             tools:text="234 videos" />
+
+        <include
+            layout="@layout/followed_playlists_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@+id/uploader_layout" />
     </RelativeLayout>
 
     <org.schabi.newpipe.views.NewPipeTextView

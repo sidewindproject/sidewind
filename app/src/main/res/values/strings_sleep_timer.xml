@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sleep timer -->
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_on">Sleep timer is on</string>
+    <string name="sleep_timer_off">Turn off</string>
+    <string name="sleep_timer_end_of_stream">End of the current video</string>
+    <string name="sleep_timer_title_end_of_stream">Sleep timer: pauses at the end of the current video</string>
+    <string name="sleep_timer_turned_off">Sleep timer off</string>
+    <string name="sleep_timer_pausing_at_end_of_stream">Pausing at the end of the current video</string>
+    <plurals name="sleep_timer_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="sleep_timer_title_minutes_left">
+        <item quantity="one">Sleep timer: %d minute left</item>
+        <item quantity="other">Sleep timer: %d minutes left</item>
+    </plurals>
+    <plurals name="sleep_timer_pausing_in">
+        <item quantity="one">Pausing in %d minute</item>
+        <item quantity="other">Pausing in %d minutes</item>
+    </plurals>
+</resources>

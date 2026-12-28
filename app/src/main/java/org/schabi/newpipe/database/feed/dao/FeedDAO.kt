@@ -43,7 +43,7 @@ abstract class FeedDAO {
      */
     @Query(
         """
-        SELECT s.*, sst.progress_time
+        SELECT DISTINCT s.*, sst.progress_time
         FROM streams s
 
         LEFT JOIN stream_state sst
@@ -145,6 +145,29 @@ abstract class FeedDAO {
         """
     )
     abstract fun unlinkOldLivestreams(subscriptionId: Long)
+
+    @Query(
+        """
+        SELECT s.url FROM streams s
+
+        INNER JOIN feed f
+        ON s.uid = f.stream_id
+
+        WHERE f.subscription_id = :subscriptionId
+        """
+    )
+    abstract fun getStreamUrls(subscriptionId: Long): List<String>
+
+    @Query(
+        """
+        DELETE FROM feed
+
+        WHERE feed.subscription_id = :subscriptionId
+
+        AND feed.stream_id IN (SELECT s.uid FROM streams s WHERE s.url IN (:streamUrls))
+        """
+    )
+    abstract fun unlinkStreams(subscriptionId: Long, streamUrls: List<String>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract fun insert(feedEntity: FeedEntity)

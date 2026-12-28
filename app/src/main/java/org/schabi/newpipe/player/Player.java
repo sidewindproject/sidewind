@@ -55,9 +55,12 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.util.Log;
 import android.view.LayoutInflater;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -72,6 +75,7 @@ import com.google.android.exoplayer2.ExoPlayer;
 import com.google.android.exoplayer2.PlaybackException;
 import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.Player.PositionInfo;
+import com.google.android.exoplayer2.SeekParameters;
 import com.google.android.exoplayer2.Timeline;
 import com.google.android.exoplayer2.Tracks;
 import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector;
@@ -113,6 +117,7 @@ import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 import org.schabi.newpipe.player.resolver.AudioPlaybackResolver;
 import org.schabi.newpipe.player.resolver.VideoPlaybackResolver;
 import org.schabi.newpipe.player.resolver.VideoPlaybackResolver.SourceType;
+import org.schabi.newpipe.player.sleeptimer.SleepTimer;
 import org.schabi.newpipe.player.ui.BackgroundPlayerUi;
 import org.schabi.newpipe.player.ui.MainPlayerUi;
 import org.schabi.newpipe.player.ui.PlayerUi;
@@ -124,7 +129,12 @@ import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.ListHelper;
 import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.SerializedCache;
+import org.schabi.newpipe.util.SponsorBlockCategory;
+import org.schabi.newpipe.util.SponsorBlockMode;
+import org.schabi.newpipe.util.SponsorBlockSegments;
+import org.schabi.newpipe.util.SponsorBlockUtils;
 import org.schabi.newpipe.util.StreamTypeUtil;
+import org.schabi.newpipe.util.VideoSegment;
 import org.schabi.newpipe.util.image.CoilHelper;
 
 import java.util.List;
@@ -175,6 +185,8 @@ public final class Player implements PlaybackListener, Listener {
 
     public static final int PLAY_PREV_ACTIVATION_LIMIT_MILLIS = 5000; // 5 seconds
     public static final int PROGRESS_LOOP_INTERVAL_MILLIS = 1000; // 1 second
+    /** Keeps the SponsorBlock check from spinning when the position lags slightly behind. */
+    private static final long MIN_SEGMENT_CHECK_DELAY_MILLIS = 20;
 
     /*//////////////////////////////////////////////////////////////////////////
     // Other constants
@@ -272,6 +284,37 @@ public final class Player implements PlaybackListener, Listener {
     private final HistoryRecordManager recordManager;
 
     private boolean screenOn = true;
+
+    /*//////////////////////////////////////////////////////////////////////////
+    // SponsorBlock
+    //////////////////////////////////////////////////////////////////////////*/
+    private SponsorBlockMode sponsorBlockMode = SponsorBlockMode.DISABLED;
+    /** The stream the user switched skipping off for, so it stays off when it is reloaded. */
+    @Nullable
+    private String skippingOffForUrl;
+    /** The segments of the current stream that are to be skipped. */
+    @NonNull
+    private VideoSegment[] sponsorBlockSegments = new VideoSegment[0];
+    /** The item and fetched segments {@link #sponsorBlockSegments} were made from. */
+    @Nullable
+    private PlayQueueItem sponsorBlockItem;
+    @Nullable
+    private VideoSegment[] sponsorBlockItemSegments;
+    /** Where the last skip jumped to, so the same segment is not skipped again and again. */
+    private long lastSkipTarget = -1;
+    /**
+     * The progress loop only runs once a second, so a check is also scheduled for the moment
+     * the next segment starts; otherwise up to a second of it would play before the skip.
+     */
+    private final Handler sponsorBlockHandler = new Handler(Looper.getMainLooper());
+    private final Runnable sponsorBlockCheck = () -> {
+        if (!exoPlayerIsNull()) {
+            maybeSkipSegment(Math.max(simpleExoPlayer.getCurrentPosition(), 0), 0);
+        }
+    };
+
+    // Sidewind: the sleep timer
+    private final SleepTimer sleepTimer = new SleepTimer(this);
 
     /*//////////////////////////////////////////////////////////////////////////
     // Constructor
@@ -619,6 +662,7 @@ public final class Player implements PlaybackListener, Listener {
         UIs.call(PlayerUi::initPlayback);
 
         simpleExoPlayer.setVolume(isMuted() ? 0 : 1);
+        sleepTimer.attach(simpleExoPlayer);
         notifyQueueUpdateToListeners();
     }
 
@@ -709,6 +753,8 @@ public final class Player implements PlaybackListener, Listener {
         databaseUpdateDisposable.clear();
         progressUpdateDisposable.set(null);
         streamItemDisposable.clear();
+        sponsorBlockHandler.removeCallbacks(sponsorBlockCheck);
+        sleepTimer.cancel();
 
         UIs.destroyAll(Object.class); // destroy every UI: obviously every UI extends Object
     }
@@ -1026,12 +1072,23 @@ public final class Player implements PlaybackListener, Listener {
     }
 
     public void triggerProgressUpdate() {
+        triggerProgressUpdate(0);
+    }
+
+    // rewindMs: how far the user just rewound, or 0 if this update doesn't follow a rewind
+    private void triggerProgressUpdate(final long rewindMs) {
         if (exoPlayerIsNull()) {
             return;
         }
 
-        onUpdateProgress(Math.max((int) simpleExoPlayer.getCurrentPosition(), 0),
-                (int) simpleExoPlayer.getDuration(), simpleExoPlayer.getBufferedPercentage());
+        final int currentProgress = Math.max((int) simpleExoPlayer.getCurrentPosition(), 0);
+
+        onUpdateProgress(
+                currentProgress,
+                (int) simpleExoPlayer.getDuration(),
+                simpleExoPlayer.getBufferedPercentage());
+
+        maybeSkipSegment(currentProgress, rewindMs);
     }
 
     private Disposable getProgressUpdateDisposable() {
@@ -1850,8 +1907,9 @@ public final class Player implements PlaybackListener, Listener {
         if (DEBUG) {
             Log.d(TAG, "fastRewind() called");
         }
-        seekBy(-retrieveSeekDurationFromPreferences(this));
-        triggerProgressUpdate();
+        final int rewindMs = retrieveSeekDurationFromPreferences(this);
+        seekBy(-rewindMs);
+        triggerProgressUpdate(rewindMs);
     }
     //endregion
 
@@ -1929,6 +1987,8 @@ public final class Player implements PlaybackListener, Listener {
 
         loadCurrentThumbnail(info.getThumbnails());
         registerStreamViewed();
+
+        updateSponsorBlockFor(info);
 
         notifyMetadataUpdateToListeners();
         notifyAudioTrackUpdateToListeners();
@@ -2449,6 +2509,160 @@ public final class Player implements PlaybackListener, Listener {
     public Optional<PlayerServiceEventListener> getFragmentListener() {
         return Optional.ofNullable(fragmentListener);
     }
+
+    //endregion
+
+    /*//////////////////////////////////////////////////////////////////////////
+    // SponsorBlock
+    //////////////////////////////////////////////////////////////////////////*/
+    //region
+
+    @NonNull
+    public SleepTimer getSleepTimer() {
+        return sleepTimer;
+    }
+
+    @NonNull
+    public SponsorBlockMode getSponsorBlockMode() {
+        return sponsorBlockMode;
+    }
+
+    public void setSponsorBlockMode(@NonNull final SponsorBlockMode mode) {
+        sponsorBlockMode = mode;
+        lastSkipTarget = -1;
+        skippingOffForUrl = mode == SponsorBlockMode.DISABLED
+                ? getCurrentStreamInfo().map(StreamInfo::getUrl).orElse(null) : null;
+    }
+
+    /**
+     * @return the segments of the current stream that SponsorBlock would skip, for marking
+     * them on a seek bar
+     */
+    @NonNull
+    public VideoSegment[] getSponsorBlockSegments() {
+        refreshSponsorBlockSegments();
+        return sponsorBlockSegments;
+    }
+
+    /**
+     * Takes the segments from the item now playing. Checked on every use rather than set once,
+     * because the current item and its segments can change at different times: segments are
+     * fetched with the stream, and fetched again when a stream expires and is reloaded.
+     */
+    private void refreshSponsorBlockSegments() {
+        final PlayQueueItem item = currentItem;
+        final VideoSegment[] itemSegments = item == null ? null : item.getVideoSegments();
+        if (item == sponsorBlockItem && itemSegments == sponsorBlockItemSegments) {
+            return;
+        }
+        sponsorBlockItem = item;
+        sponsorBlockItemSegments = itemSegments;
+        sponsorBlockSegments = SponsorBlockUtils.filterEnabled(context, prefs, itemSegments);
+        lastSkipTarget = -1;
+    }
+
+    // Picks up the segments and SponsorBlock mode for a newly playing stream, or for the same
+    // one when it is reloaded, e.g. in another quality. Lives here and not in a UI, so segments
+    // are skipped whichever UIs are shown, also in the background.
+    private void updateSponsorBlockFor(@NonNull final StreamInfo info) {
+        lastSkipTarget = -1;
+        // the enabled categories may have changed since the segments were last filtered
+        sponsorBlockItem = null;
+        refreshSponsorBlockSegments();
+
+        if (!info.getUrl().equals(skippingOffForUrl)) {
+            skippingOffForUrl = null;
+        }
+        if (!SponsorBlockUtils.isEnabled(context, prefs)) {
+            sponsorBlockMode = SponsorBlockMode.DISABLED;
+        } else if (SponsorBlockUtils.isUploaderExcluded(context, prefs,
+                info.getUploaderUrl(), info.getUploaderName())) {
+            sponsorBlockMode = SponsorBlockMode.IGNORE;
+        } else if (skippingOffForUrl != null) {
+            sponsorBlockMode = SponsorBlockMode.DISABLED;
+        } else {
+            sponsorBlockMode = SponsorBlockMode.ENABLED;
+        }
+    }
+
+    // If the next segment starts before the progress loop's next run, checks again right when
+    // it starts. Not while paused: the loop runs on resume anyway.
+    private void scheduleNextSegmentCheck(final long progressMs) {
+        if (!isPlaying()) {
+            return;
+        }
+        final long nextStart =
+                SponsorBlockSegments.findNextSegmentStart(sponsorBlockSegments, progressMs);
+        if (nextStart < 0) {
+            return;
+        }
+        final float speed = Math.max(getPlaybackSpeed(), 0.1f);
+        final long delay = (long) Math.ceil((nextStart - progressMs) / speed);
+        if (delay < PROGRESS_LOOP_INTERVAL_MILLIS) {
+            sponsorBlockHandler.postDelayed(sponsorBlockCheck,
+                    Math.max(delay, MIN_SEGMENT_CHECK_DELAY_MILLIS));
+        }
+    }
+
+    private void maybeSkipSegment(final long progressMs, final long rewindMs) {
+        sponsorBlockHandler.removeCallbacks(sponsorBlockCheck);
+        if (sponsorBlockMode != SponsorBlockMode.ENABLED || !isPrepared) {
+            return;
+        }
+        refreshSponsorBlockSegments();
+        if (sponsorBlockSegments.length == 0) {
+            return;
+        }
+
+        final VideoSegment segment =
+                SponsorBlockSegments.findSkippableSegment(sponsorBlockSegments, progressMs);
+        if (segment == null) {
+            lastSkipTarget = -1;
+            scheduleNextSegmentCheck(progressMs);
+            return;
+        }
+        if (!SponsorBlockUtils.shouldSkip(context, prefs, segment)) {
+            // switched off in the settings since this stream started
+            getCurrentStreamInfo().ifPresent(this::updateSponsorBlockFor);
+            return;
+        }
+
+        // A rewind that lands in a segment goes on to a full rewind step before it, as if the
+        // segment weren't there. Jumping forward past it instead would undo the rewind, and
+        // landing just before it would get it skipped again right away.
+        final boolean isRewind = rewindMs > 0;
+        final long skipTarget = isRewind
+                ? Math.max(0, SponsorBlockSegments.findSkipStart(sponsorBlockSegments, segment)
+                        - rewindMs)
+                : SponsorBlockSegments.findSkipEnd(sponsorBlockSegments, segment);
+        if (skipTarget == lastSkipTarget) {
+            return;
+        }
+        lastSkipTarget = skipTarget;
+
+        // Seek exactly: a seek snapped to a keyframe inside the segment would skip it again
+        final SeekParameters seekParams = simpleExoPlayer.getSeekParameters();
+        simpleExoPlayer.setSeekParameters(SeekParameters.EXACT);
+        seekTo(skipTarget);
+        simpleExoPlayer.setSeekParameters(seekParams);
+        scheduleNextSegmentCheck(skipTarget);
+
+        if (!isRewind && prefs.getBoolean(
+                context.getString(R.string.sponsor_block_notifications_key), true)) {
+            final SponsorBlockCategory category =
+                    SponsorBlockCategory.fromApiName(segment.category);
+            if (category != null) {
+                Toast.makeText(context, category.skipToast, Toast.LENGTH_SHORT).show();
+            }
+        }
+
+        if (DEBUG) {
+            Log.d(TAG, "SponsorBlock skipped " + segment.category + " segment: from ["
+                    + progressMs + "] to [" + skipTarget + "]");
+        }
+    }
+
+    //endregion
 
     /**
      * @return the user interfaces connected with the player

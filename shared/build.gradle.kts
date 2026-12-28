@@ -21,8 +21,9 @@ val buildConfigGenerator by tasks.registering(Sync::class) {
         package $buildConfigPackage
 
         object BuildConfig {
-            const val VERSION_NAME = "$NEWPIPE_VERSION_NAME"
-            const val APP_NAME = "NewPipe"
+            const val VERSION_NAME = "$SIDEWIND_VERSION_NAME"
+            const val APP_NAME = "$SIDEWIND_APP_NAME"
+            const val REPO_URL = "$SIDEWIND_REPO_URL"
         }
     """.trimIndent()
     from(resources.text.fromString(rawClass)) {
@@ -145,6 +146,23 @@ kotlin {
             }
         }
     }
+}
+
+// Sidewind: Compose resources can't be overlaid, so build from a copy of
+// commonMain's with Sidewind's name swapped in (see SidewindRebrandStrings).
+val sidewindComposeResources = tasks.register<SidewindRebrandStrings>("sidewindComposeResources") {
+    sourceDir.set(layout.projectDirectory.dir("src/commonMain/composeResources"))
+    outputDir.set(layout.buildDirectory.dir("generated/sidewind/composeResources"))
+    replacement.set(SIDEWIND_APP_NAME)
+    keep.set(SIDEWIND_KEEP_NEWPIPE_STRINGS)
+    overlay.set(false)
+}
+
+compose.resources {
+    customDirectory(
+        sourceSetName = "commonMain",
+        directoryProvider = sidewindComposeResources.flatMap { it.outputDir }
+    )
 }
 
 dependencies {

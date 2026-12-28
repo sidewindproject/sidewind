@@ -1,38 +1,68 @@
-name: "Build unsigned release APK on master"
+name: Build unsigned release APK
 
+# Runs when a version tag (v1.2.3) is pushed, or by hand.
+# The APK is left unsigned on purpose: the signing key never touches CI.
+# Sign it offline with apksigner, then attach it to the GitHub release.
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+
+permissions: {}
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 'master'
+          persist-credentials: false
 
-      - uses: actions/setup-java@v5
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # No Gradle cache here: a release is built from a clean slate.
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'gradle'
 
-      - name: "Build release APK"
+      - name: Build release APK
         run: ./gradlew assembleRelease --stacktrace
 
-      - name: "Rename APK"
+      - name: Rename APK and write checksum
         run: |
-          VERSION_NAME="$(jq -r ".elements[0].versionName" "app/build/outputs/apk/release/output-metadata.json")"
-          echo "Version name: $VERSION_NAME" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          cat "app/build/outputs/apk/release/output-metadata.json" >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          # assume there is only one APK in that folder
-          mv app/build/outputs/apk/release/*.apk "app/build/outputs/apk/release/NewPipe_v$VERSION_NAME.apk"
+          set -euo pipefail
+          cd app/build/outputs/apk/release
+          VERSION_NAME="$(jq -r '.elements[0].versionName' output-metadata.json)"
+          # Tags and file names can't hold the colon: 0.29.3:1 becomes 0.29.3_1
+          FILE_VERSION="${VERSION_NAME//:/_}"
+          # A release tag must name the version that was built, e.g. v0.29.3_1
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$FILE_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the app's version $VERSION_NAME (tag v$FILE_VERSION)" \
+              "(SIDEWIND_REVISION in buildSrc/src/main/kotlin/SidewindConfig.kt)." >&2
+            exit 1
+          fi
+          APP_NAME="${GITHUB_REPOSITORY#*/}"
+          shopt -s nullglob
+          APKS=(./*.apk)
+          [ "${#APKS[@]}" -eq 1 ] || { echo "Expected one APK, found ${#APKS[@]}"; exit 1; }
+          mv "${APKS[0]}" "${APP_NAME}_v${FILE_VERSION}-unsigned.apk"
+          sha256sum ./*.apk > SHA256SUMS
+          {
+            echo "Version name: $VERSION_NAME"
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: "Upload APK"
-        uses: actions/upload-artifact@v7
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: app
-          path: app/build/outputs/apk/release/*.apk
+          name: release-unsigned
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/SHA256SUMS

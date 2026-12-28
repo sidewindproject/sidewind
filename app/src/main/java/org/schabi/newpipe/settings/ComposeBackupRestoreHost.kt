@@ -29,6 +29,7 @@ import net.newpipe.app.model.DataImportResult
 import net.newpipe.app.model.ErrorReport
 import net.newpipe.app.model.SettingsFormat
 import net.newpipe.app.platform.BackupRestoreHost
+import org.schabi.newpipe.BuildConfig
 import org.schabi.newpipe.NewPipeDatabase
 import org.schabi.newpipe.R
 import org.schabi.newpipe.error.ErrorInfo
@@ -58,7 +59,7 @@ class ComposeBackupRestoreHost(private val context: Context) : BackupRestoreHost
         }
 
         BackupFile.DATA_EXPORT -> {
-            val name = "NewPipeData-${timestamp(DATA_DATE_PATTERN, Locale.US)}.zip"
+            val name = "${BuildConfig.SIDEWIND_APP_NAME}Data-${timestamp(DATA_DATE_PATTERN, Locale.US)}.zip"
             StoredFileHelper.getNewPicker(context, name, ZIP_MIME_TYPE, lastBackupFile())
         }
 

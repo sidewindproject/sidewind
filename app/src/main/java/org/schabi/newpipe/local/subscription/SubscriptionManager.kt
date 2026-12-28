@@ -17,6 +17,7 @@ import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.service.FeedUpdateInfo
+import org.schabi.newpipe.local.followedplaylists.FollowedPlaylistStore
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.util.image.ImageStrategy
 
@@ -24,6 +25,7 @@ class SubscriptionManager(context: Context) {
     private val database = NewPipeDatabase.getInstance(context)
     private val subscriptionTable = database.subscriptionDAO()
     private val feedDatabaseManager = FeedDatabaseManager(context)
+    private val followedPlaylistStore = FollowedPlaylistStore(context)
 
     fun subscriptionTable(): SubscriptionDAO = subscriptionTable
     fun subscriptions() = subscriptionTable.getAll()
@@ -110,16 +112,19 @@ class SubscriptionManager(context: Context) {
     }
 
     fun deleteSubscription(serviceId: Int, url: String): Completable {
+        followedPlaylistStore.removeChannel(serviceId, url)
         return Completable.fromCallable { subscriptionTable.deleteSubscription(serviceId, url) }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
     }
 
     fun insertSubscription(subscriptionEntity: SubscriptionEntity) {
+        followedPlaylistStore.removeChannel(subscriptionEntity.serviceId, subscriptionEntity.url!!)
         subscriptionTable.insert(subscriptionEntity)
     }
 
     fun deleteSubscription(subscriptionEntity: SubscriptionEntity) {
+        followedPlaylistStore.removeChannel(subscriptionEntity.serviceId, subscriptionEntity.url!!)
         subscriptionTable.delete(subscriptionEntity)
     }
 

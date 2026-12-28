@@ -1,0 +1,12 @@
+# Only GitHub Actions are tracked here. App dependencies come in with each
+# NewPipe release (see workflows/upstream-sync.yml); bumping them separately
+# would make those merges conflict.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

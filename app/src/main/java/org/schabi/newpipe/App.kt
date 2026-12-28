@@ -33,6 +33,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 import org.schabi.newpipe.ktx.hasAssignableCause
 import org.schabi.newpipe.settings.NewPipeSettings
+import org.schabi.newpipe.settings.export.repairLongPreferences
 import org.schabi.newpipe.util.BridgeStateSaverInitializer
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.ServiceHelper
@@ -92,6 +93,9 @@ open class App :
                 .getDefaultSharedPreferences(this)
                 .getInt(getString(R.string.last_used_preferences_version), -1)
         isFirstRun = lastUsedPrefVersion == -1
+
+        // Sidewind: undo a settings import bug that crashed the app at start-up
+        repairLongPreferences(PreferenceManager.getDefaultSharedPreferences(this))
 
         // Initialize settings first because other initializations can use its values
         NewPipeSettings.initSettings(this)
