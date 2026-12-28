@@ -123,17 +123,18 @@ jobs:
     # a push to main was already tested on its pull request
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
+        # minutes is for pressing buttons only: the checks and random events come on top
         include:
           - name: app
-            parts: checks video main youtube-video youtube-channel youtube-playlist
-            minutes: 7
+            parts: checks video main
+            minutes: 15
           - name: settings
-            parts: settings downloads about random
-            minutes: 8
+            parts: settings downloads about youtube-video youtube-channel youtube-playlist random
+            minutes: 15
 
     permissions:
       contents: read

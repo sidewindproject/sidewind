@@ -808,9 +808,14 @@ class Sidekick:
                     and not s.by_text("Skip sponsors").enabled,
                     "Without a server, 'Skip sponsors' can't be switched on")
 
-        self.tap_text("SponsorBlock server")
-        dialog = self.expect(lambda s: s.by_id("icon_api_url_help"), "The server dialog opens")
-        self.tap(dialog.by_id("icon_api_url_help"))
+        for _ in range(3):
+            self.tap_text("SponsorBlock server")
+            dialog = self.expect(lambda s: s.by_id("icon_api_url_help"), "The server dialog opens")
+            self.tap(dialog.by_id("icon_api_url_help"))
+            # on a slow emulator the keyboard can move the dialog just before the press, which
+            # then lands beside it and closes it
+            if self.wait(lambda s: s.by_text("Use official server"), 5):
+                break
         self.tap_text("Use official server")
         dialog = self.expect(lambda s: s.by_id("api_url_edit"), "Back in the server dialog")
         self.tap(dialog.by_id("button1"))
@@ -1194,16 +1199,17 @@ class Sidekick:
 
         main = ("MainActivity",)
         others = ("SettingsActivity", "DownloadActivity")
-        # the largest come last, as they get the time that the others didn't need
+        # each gets the time that those before it didn't need, so the ones that there is
+        # always more to press in come last
         areas = [
+            ("downloads", activity("download.DownloadActivity"), main, 0.5),
+            ("about", self.open_about, main, 1),
+            ("settings", activity("settings.SettingsActivity"), main, 6),
+            ("main", activity("MainActivity"), others, 4),
             ("youtube-video", link(YOUTUBE_VIDEO), others, 0.5),
             ("youtube-channel", link(YOUTUBE_CHANNEL), others, 1),
             ("youtube-playlist", link(YOUTUBE_PLAYLIST), others, 1),
-            ("downloads", activity("download.DownloadActivity"), main, 0.5),
-            ("about", self.open_about, main, 0.5),
             ("video", link(CCC_VIDEO), others, 2),
-            ("settings", activity("settings.SettingsActivity"), main, 6),
-            ("main", activity("MainActivity"), others, 4),
         ]
         areas = [area for area in areas if area[0] in parts]
         seconds = minutes * 60
