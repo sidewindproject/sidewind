@@ -10,6 +10,7 @@ object Constants {
     // NewPipe, who wrote nearly all of the app and whose FAQ applies to it.
     const val URL_GITHUB = BuildConfig.REPO_URL
     const val URL_DONATION = "https://newpipe.net/donate/"
+
     // no two may be the same, or the About page crashes: it tells its links apart by these
     const val URL_WEBSITE = "${BuildConfig.REPO_URL}#readme"
     const val URL_PRIVACY = "${BuildConfig.REPO_URL}#privacy"

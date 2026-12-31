@@ -16,16 +16,24 @@ To take it:
    workflow, which would run in this repository once merged.
 3. Check `PATCHES.md`: drop any temporary change that the release has made
    unnecessary.
-4. Go through the open issues with the `newpipe` label, which the pull request
+4. Check that the Settings button still opens the old settings: `openSettings`
+   in `NavigationHelper.java` should start `SettingsActivity`. NewPipe plans to
+   switch it to its new Compose screens (`Destination.Settings`), which don't
+   have Sidewind's SponsorBlock settings or "Hide trending pages". If it has
+   switched, either add them to the new screens in the same pull request, or
+   keep the button on the old settings until that is done, and list that in
+   `PATCHES.md`. CI won't notice the switch: Sidekick opens the old settings
+   directly, not through the button.
+5. Go through the open issues with the `newpipe` label, which the pull request
    lists. For each, check whether the release fixes it: look at the code and
    NewPipe's changelog, and try the steps. If it does, add `Fixes #N` to the
    pull request's description, so that merging closes the issue, say there what
    fixed it, and drop Sidewind's own fix if there is one. If not, leave it open.
-5. Wait for CI, look through the screenshots in its `sidekick` artifacts, and
+6. Wait for CI, look through the screenshots in its `sidekick` artifacts, and
    try the APK it builds.
-6. Merge with a **merge commit**, never squash or rebase, or the next sync
+7. Merge with a **merge commit**, never squash or rebase, or the next sync
    will see the whole history again.
-7. Set `SIDEWIND_REVISION` in `buildSrc/src/main/kotlin/SidewindConfig.kt`
+8. Set `SIDEWIND_REVISION` in `buildSrc/src/main/kotlin/SidewindConfig.kt`
    back to `1`, then release.
 
 If the merge conflicts, the workflow opens an issue instead, with the commands
